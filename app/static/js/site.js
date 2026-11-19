@@ -1,3 +1,5 @@
+/* Add form feedback, password visibility, calendar navigation, and appointment filters. */
+
 "use strict";
 
 (() => {

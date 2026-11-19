@@ -1,3 +1,18 @@
+"""Handle account registration, sign-in, and sign-out under /auth.
+
+Flask's Blueprint groups related routes and adds /auth to each URL. The
+@auth_bp.route decorator tells Flask which function to call for a path and
+which HTTP methods it accepts. GET displays the login or registration form.
+POST reads submitted fields from request.form and calls the corresponding
+account service. Signed-in users who visit either form go to their dashboard.
+
+render_template fills in a Jinja HTML template. When a submission fails,
+the route renders the form again with an error message and keeps safe fields
+like the username. On success, redirect tells the browser to visit the URL
+that url_for builds from an endpoint name such as auth.login. Flask's flash
+function queues a message for a template to display.
+"""
+
 from flask import Blueprint, render_template, redirect, url_for, request, flash
 from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
@@ -8,11 +23,11 @@ from ..services.login_services import (
     register as register_service,
 )
 
-
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
 def _dashboard_url() -> str:
+    """Build the destination URL for the account type exposed by Flask-Login."""
     endpoint = {
         "customer": "customer.dashboard",
         "contractor": "contractor.dashboard",
@@ -23,6 +38,7 @@ def _dashboard_url() -> str:
 @auth_bp.route("/logout")
 @login_required
 def logout():
+    """Require a signed-in user, end their session, and redirect to the home page."""
     logout_service()
     flash("You have been signed out.", "success")
     return redirect(url_for("home.home"))
@@ -30,6 +46,7 @@ def logout():
 
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
+    """Create a customer account on POST and redirect to sign-in on success."""
     if current_user.is_authenticated:
         return redirect(_dashboard_url())
 
@@ -67,6 +84,7 @@ def register():
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
+    """Check the submitted username or email and password, then open the dashboard."""
     if current_user.is_authenticated:
         return redirect(_dashboard_url())
 

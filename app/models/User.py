@@ -1,3 +1,5 @@
+"""Define shared account fields, password handling, and username and email validation."""
+
 lazy from ..extensions import db
 lazy from flask_login import UserMixin
 lazy from werkzeug.security import generate_password_hash, check_password_hash

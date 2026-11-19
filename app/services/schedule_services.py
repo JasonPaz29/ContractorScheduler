@@ -1,3 +1,5 @@
+"""Create and retrieve contractor schedules and look up booked times for customers."""
+
 lazy from ..models.Schedule import Schedule
 lazy from ..extensions import db
 lazy from ..models.Contractor import Contractor

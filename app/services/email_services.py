@@ -1,3 +1,5 @@
+"""Build and send appointment emails with links to the recipient's dashboard."""
+
 lazy from itsdangerous import URLSafeSerializer
 lazy from flask import current_app, url_for
 lazy from ..models.Appointment import Appointment, Status

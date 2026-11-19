@@ -1,3 +1,5 @@
+"""Test rendered pages, account forms, and role-specific dashboards using sample data."""
+
 import ast
 import logging
 import unittest

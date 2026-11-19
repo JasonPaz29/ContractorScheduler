@@ -1,3 +1,18 @@
+"""Serve the contractor dashboard and handle changes to the contractor's schedule.
+
+This Blueprint puts its routes under /contractor. Flask calls dashboard for
+a GET and uses render_template to pass the schedule to the Jinja page.
+@login_required comes from Flask-Login and sends signed-out visitors to the
+sign-in page. The dashboard checks current_user.account_type before loading
+the schedule. The services and models check who can change it.
+
+Schedule setup and appointment actions accept POST requests from dashboard
+forms. Flask puts submitted fields in request.form and passes a URL segment
+like <int:appointment_id> to the handler as an integer. Each action calls a
+service, then redirects to the dashboard so the browser fetches a fresh page
+with updated data and any messages queued by flash.
+"""
+
 lazy from flask import Blueprint, render_template, redirect, url_for, request, flash
 lazy from ..services.login_services import logout as logout_service, login as login_service, register as register_service
 lazy from flask_login import current_user
@@ -17,6 +32,7 @@ contractor_bp = Blueprint("contractor", __name__, url_prefix="/contractor")
 @contractor_bp.route("/dashboard")
 @login_required
 def dashboard():
+    """Show the signed-in contractor's schedule or the setup form if unavailable."""
     if current_user.account_type != "contractor":
         endpoint = "customer.dashboard" if current_user.account_type == "customer" else "home.home"
         return redirect(url_for(endpoint))
@@ -31,6 +47,7 @@ def dashboard():
 @contractor_bp.route('/schedule', methods=['POST'])
 @login_required
 def create_schedule():
+    """Read the daily appointment limit from the form and create the schedule."""
 
     if request.method == "POST":
         try:
@@ -48,6 +65,7 @@ def create_schedule():
 @contractor_bp.route("/confirm_appointment/<int:appointment_id>", methods=["POST"])
 @login_required
 def confirm_appointment(appointment_id):
+    """Look up the request by its URL ID and ask the service to confirm the slot."""
     if request.method == "POST":
         appointment = Appointment.query.filter_by(id=appointment_id).first()
         if not appointment:
@@ -66,6 +84,7 @@ def confirm_appointment(appointment_id):
 @contractor_bp.route("/reject_appointment/<int:appointment_id>", methods=["POST"])
 @login_required
 def reject_appointment(appointment_id):
+    """Look up the request and pass it to the service to mark it as declined."""
     if request.method == "POST":
         appointment = Appointment.query.filter_by(id=appointment_id).first()
         if not appointment:
@@ -85,6 +104,7 @@ def reject_appointment(appointment_id):
 @contractor_bp.route("/reschedule_appointment/<int:appointment_id>", methods=["POST"])
 @login_required
 def reschedule_appointment(appointment_id):
+    """Parse the submitted start and end times and pass them to the service."""
     if request.method == "POST":
         appointment = Appointment.query.filter_by(id=appointment_id).first()
         if not appointment:
@@ -109,6 +129,7 @@ def reschedule_appointment(appointment_id):
 @contractor_bp.route("/cancel_appointment/<int:appointment_id>", methods=["POST"])
 @login_required
 def cancel_appointment(appointment_id):
+    """Look up the appointment and ask the service to cancel it."""
     if request.method == "POST":
         appointment = Appointment.query.filter_by(id=appointment_id).first()
         if not appointment:

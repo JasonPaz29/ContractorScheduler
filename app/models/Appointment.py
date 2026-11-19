@@ -1,3 +1,5 @@
+"""Define appointment times, statuses, and links to customers and schedules."""
+
 lazy from ..extensions import db
 lazy from .Customer import Customer
 lazy from datetime import date, datetime

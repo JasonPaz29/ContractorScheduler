@@ -1,3 +1,5 @@
+"""Store a contractor's appointments and check for conflicts and daily capacity."""
+
 lazy from ..extensions import db
 lazy from sqlalchemy.orm import Mapped, mapped_column, relationship
 lazy from .Appointment import Appointment, Status

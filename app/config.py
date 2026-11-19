@@ -1,3 +1,5 @@
+"""Read Flask, database, and email settings from the environment with defaults."""
+
 import os
 
 class Config:

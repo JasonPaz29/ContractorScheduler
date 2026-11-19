@@ -1,3 +1,5 @@
+"""Test appointment status changes, scheduling rules, ownership, and database rollback."""
+
 import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch

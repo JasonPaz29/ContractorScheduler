@@ -1,3 +1,5 @@
+# Keep local settings, databases, caches, and generated files out of version control.
+
 # Python virtual environments
 .venv/
 venv/

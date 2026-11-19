@@ -1,3 +1,19 @@
+"""Serve the customer dashboard and handle appointment requests and changes.
+
+This Blueprint groups routes under /customer. The dashboard handles GET
+requests and passes the booking schedule to render_template, which fills in
+the Jinja page. Flask-Login's @login_required sends signed-out visitors to
+the sign-in page, and the dashboard checks current_user.account_type before
+loading the customer view.
+
+Appointment forms submit POST requests. Flask passes an integer from a URL
+segment like <int:contractor_id> as a function argument, and request.form
+holds fields such as the start and end times. The handlers look up records
+and call the appointment services, which enforce booking and ownership
+rules. redirect sends the browser back to the dashboard to show fresh data
+and any feedback queued with flash.
+"""
+
 lazy from flask import Blueprint, render_template, redirect, url_for, request, flash
 lazy from datetime import datetime
 lazy from flask_login import current_user
@@ -17,6 +33,7 @@ customer_bp = Blueprint("customer", __name__, url_prefix="/customer")
 @customer_bp.route('/dashboard')
 @login_required
 def dashboard():
+    """Show booked times and the customer's appointments, even if the schedule fails to load."""
     if current_user.account_type != "customer":
         endpoint = "contractor.dashboard" if current_user.account_type == "contractor" else "home.home"
         return redirect(url_for(endpoint))
@@ -31,6 +48,7 @@ def dashboard():
 @customer_bp.route("/create_appointment/<int:contractor_id>", methods=["POST"])
 @login_required
 def create_appointment(contractor_id):
+    """Find the contractor's schedule by URL ID and submit a request for the form's times."""
     if request.method == "POST":
         schedule = Schedule.query.filter_by(contractor_id=contractor_id).first()
         if not schedule:
@@ -55,6 +73,7 @@ def create_appointment(contractor_id):
 @customer_bp.route("/cancel_appointment/<int:appointment_id>", methods=["POST"])
 @login_required
 def cancel_appointment(appointment_id):
+    """Look up the appointment by URL ID and pass it to the cancellation service."""
     if request.method == "POST":
         appointment = Appointment.query.filter_by(id=appointment_id).first()
         if not appointment:
@@ -73,6 +92,7 @@ def cancel_appointment(appointment_id):
 @customer_bp.route("/reschedule_appointment/<int:appointment_id>", methods=["POST"])
 @login_required
 def reschedule_appointment(appointment_id):
+    """Read the new times from the form and ask the service to move the appointment."""
     if request.method == "POST":
         appointment = Appointment.query.filter_by(id=appointment_id).first()
         if not appointment:

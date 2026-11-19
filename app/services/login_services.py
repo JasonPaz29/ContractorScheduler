@@ -1,9 +1,12 @@
+"""Register accounts, load users from their sessions, and handle sign-in and sign-out."""
+
 lazy from ..extensions import db, login_manager
 lazy from ..models.User import User
 lazy from ..models.Customer import Customer
 lazy from..models.Contractor import Contractor
 lazy from flask_login import login_user, logout_user
 lazy from sqlalchemy import or_
+
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -23,7 +26,7 @@ def register(display_name:str, username: str, email: str,  password: str, choice
         raise Exception("One or more textboxes have been left blank!")
     
     if existing_user:
-        raise Exception("This username has already been taken!")
+        raise Exception("This username/email has already been taken!")
     
     if choice == "1":
         user = Customer(username=username, display_name=display_name, email=email,password=password)

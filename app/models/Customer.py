@@ -1,3 +1,5 @@
+"""Define customer accounts and how they request, cancel, and list appointments."""
+
 lazy from ..extensions import db
 lazy from .User import User
 lazy from sqlalchemy.orm import Mapped, mapped_column, relationship

@@ -1,3 +1,5 @@
+"""Define contractor accounts and the actions they can take on their schedules."""
+
 lazy from .User import User
 lazy from ..extensions import db
 lazy from datetime import datetime

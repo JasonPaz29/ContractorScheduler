@@ -1,6 +1,9 @@
+"""Create the Flask app and connect its settings, extensions, and routes."""
+
 from flask import Flask, current_app
 from .config import Config
 from .extensions import db, migrate, login_manager, mail
+
 
 def create_app():
     app = Flask(__name__)

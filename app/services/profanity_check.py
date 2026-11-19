@@ -1,3 +1,5 @@
+"""Load a list of censored words and check text for profanity."""
+
 from better_profanity import profanity
 
 profanity.load_censor_words()

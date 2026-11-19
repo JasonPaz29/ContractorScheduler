@@ -1,3 +1,5 @@
+"""Test appointment workflows through the dashboards and their submitted forms."""
+
 import unittest
 from datetime import datetime, timedelta
 from html.parser import HTMLParser

@@ -1,3 +1,5 @@
+"""Manage appointment requests and updates, save changes, and trigger email notifications."""
+
 lazy from ..models.Appointment import Appointment, Status
 lazy from flask_login import current_user
 lazy from datetime import datetime, date

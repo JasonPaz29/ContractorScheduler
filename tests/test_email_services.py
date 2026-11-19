@@ -1,3 +1,5 @@
+"""Test appointment email content, recipients, and delivery failures with a test outbox."""
+
 import unittest
 from urllib.parse import urlsplit
 from unittest.mock import patch

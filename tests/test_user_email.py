@@ -1,3 +1,5 @@
+"""Test how user accounts validate and normalize email addresses."""
+
 import unittest
 
 from app.models.User import User
