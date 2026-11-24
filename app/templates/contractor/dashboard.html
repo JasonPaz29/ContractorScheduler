@@ -102,7 +102,18 @@
 </div>
 {% endif %}
 {% endwith %}
-  <div class="page-heading"><div><p class="eyebrow">Your working day</p><h1>Your schedule, {{ current_user.display_name }}.</h1><p>A clear view of confirmed appointments and requests awaiting your reply.</p></div><span class="view-label">Contractor view</span></div>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">{{ schedule.category if schedule and schedule.category else 'Your working day' }}</p>
+      <h1>Your schedule, {{ current_user.display_name }}.</h1>
+      {% if schedule and schedule.description and schedule.description|trim %}
+      <p class="service-description">{{ schedule.description|trim }}</p>
+      {% else %}
+      <p>A clear view of confirmed appointments and requests awaiting your reply.</p>
+      {% endif %}
+    </div>
+    <span class="view-label">Contractor view</span>
+  </div>
   {% if schedule %}
   <div class="overview" aria-label="Schedule summary"><div class="overview-item"><span class="overview-value">{{ confirmed|length }}</span><span class="overview-label">confirmed</span></div><div class="overview-item"><span class="overview-value">{{ pending|length }}</span><span class="overview-label">awaiting reply</span></div><div class="overview-item"><span class="overview-value">{{ schedule.max_daily_appointments }}</span><span class="overview-label">daily appointment limit</span></div></div>
   <div id="booking-calendar" data-schedule-calendar="contractor">
@@ -181,8 +192,26 @@
   {% else %}
   <section class="form-panel schedule-setup" aria-labelledby="setup-heading">
     <h2 id="setup-heading">Let's set up your schedule.</h2>
-    <p>Choose how many appointments you can take each day.</p>
+    <p>Tell customers what you offer and set your daily appointment limit.</p>
     <form class="account-form" action="{{ url_for('contractor.create_schedule') }}" method="post" data-account-form data-submitting-label="Creating your schedule…">
+      <div class="field">
+        <label for="category">Service category</label>
+        <select id="category" name="category" required>
+          <option value="" disabled selected>Select a service category</option>
+          {# Keep these options in sync with VALID_CATEGORIES in Schedule.py. #}
+          {% for category in ('IT support', 'Equipment repair', 'Home repairs and maintenance',
+            'Cleaning and organization', 'Lawn and garden care', 'Automotive services',
+            'Professional consulting', 'Lessons and coaching', 'Personal care',
+            'Creative and event services', 'Pet care') %}
+          <option value="{{ category }}">{{ category }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="description">Service description (optional)</label>
+        <textarea id="description" name="description" rows="4" aria-describedby="description-hint"></textarea>
+        <p class="field-hint" id="description-hint">Describe what you offer. Customers will see this when they open your schedule.</p>
+      </div>
       <div class="field">
         <label for="max_daily_appointments">Daily appointment limit</label>
         <input id="max_daily_appointments" name="max_daily_appointments" type="number" min="1" step="1" value="6" required aria-describedby="daily-limit-hint">

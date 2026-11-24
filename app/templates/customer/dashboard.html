@@ -84,7 +84,22 @@
 </div>
 {% endif %}
 {% endwith %}
-  <div class="page-heading"><div><p class="eyebrow">Your schedule</p><h1>Hello, {{ current_user.display_name }}.</h1><p>Check booked times and keep track of your own appointments.</p></div><span class="view-label">Customer view</span></div>
+  <div class="page-heading">
+    <div>
+      {% if schedule %}
+      <p class="eyebrow">{{ schedule.category or 'Contractor schedule' }}</p>
+      <h1>{{ schedule.contractor.display_name }}</h1>
+      {% if schedule.description and schedule.description|trim %}
+      <p class="service-description">{{ schedule.description|trim }}</p>
+      {% endif %}
+      {% else %}
+      <p class="eyebrow">Your schedule</p>
+      <h1>Hello, {{ current_user.display_name }}.</h1>
+      <p>Check booked times and keep track of your own appointments.</p>
+      {% endif %}
+    </div>
+    <span class="view-label">Customer view</span>
+  </div>
   <div class="overview" aria-label="Your appointment summary"><div class="overview-item"><span class="overview-value">{{ confirmed|length }}</span><span class="overview-label">confirmed</span></div><div class="overview-item"><span class="overview-value">{{ pending|length }}</span><span class="overview-label">awaiting reply</span></div><div class="overview-item"><span class="overview-value">{{ own_appointments|length }}</span><span class="overview-label">appointments in total</span></div></div>
   {% if contractors|length > 1 or (contractors and not schedule) %}
   <section class="form-panel request-panel" aria-labelledby="contractors-heading">

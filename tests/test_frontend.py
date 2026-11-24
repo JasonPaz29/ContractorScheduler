@@ -2,6 +2,7 @@
 
 import ast
 import logging
+import re
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -13,7 +14,7 @@ from app.extensions import db
 from app.models.User import User
 from app.models.Customer import Customer
 from app.models.Contractor import Contractor
-from app.models.Schedule import Schedule
+from app.models.Schedule import Schedule, VALID_CATEGORIES
 from app.models.Appointment import Appointment, Status
 
 
@@ -223,10 +224,41 @@ class FrontendTests(unittest.TestCase):
         self.assertIn(b"Nina Patel", response.data)
         self.assertIn(b"Awaiting your reply", response.data)
 
-    def test_customer_empty_state_and_escaped_long_name(self):
+    def test_schedule_setup_shows_saved_service_details_on_both_dashboards(self):
         with self.app.app_context():
-            user = User.query.filter_by(username="robin").one()
-            user.display_name = '<script>alert("xss")</script> ' + "Very long customer name " * 4
+            contractor = Contractor("Casey Green", "casey", "casey@example.com", PREVIEW_PASSWORD)
+            db.session.add(contractor)
+            db.session.commit()
+            contractor_id = contractor.id
+
+        self.sign_in("casey")
+        with patch.object(self.app.logger, "exception"):
+            setup = self.client.get("/contractor/dashboard").get_data(as_text=True)
+        self.assertIn('<select id="category" name="category" required>', setup)
+        self.assertEqual(tuple(re.findall(r'<option value="([^"]+)">', setup)), VALID_CATEGORIES)
+        self.assertIn('<textarea id="description" name="description"', setup)
+
+        description = "Wi-Fi & device setup.\nOn-site visits available."
+        response = self.client.post("/contractor/schedule", data={
+            "category": "IT support", "description": description, "max_daily_appointments": "4",
+        }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Your schedule is ready", response.data)
+        self.assertIn(b'<p class="eyebrow">IT support</p>', response.data)
+        self.assertIn(b"Wi-Fi &amp; device setup.\nOn-site visits available.", response.data)
+
+        self.client.get("/auth/logout")
+        self.sign_in("alex")
+        customer_page = self.client.get(f"/customer/dashboard/{contractor_id}")
+        self.assertEqual(customer_page.status_code, 200)
+        self.assertIn(b"<h1>Casey Green</h1>", customer_page.data)
+        self.assertIn(b'<p class="eyebrow">IT support</p>', customer_page.data)
+        self.assertIn(b"Wi-Fi &amp; device setup.\nOn-site visits available.", customer_page.data)
+
+    def test_customer_empty_state_and_escaped_contractor_name(self):
+        with self.app.app_context():
+            contractor = Contractor.query.filter_by(username="sam").one()
+            contractor.display_name = '<script>alert("xss")</script> ' + "Very long contractor name " * 4
             db.session.commit()
         self.sign_in("robin")
         response = self.client.get("/customer/dashboard")

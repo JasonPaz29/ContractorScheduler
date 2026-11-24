@@ -50,9 +50,9 @@ def get_busy_times(day: date, contractor_id: int) -> list[dict[str, str]]:
     
     return confirmed_appointments
 
-def create_my_schedule(max_daily_appointments=6) -> Schedule:
+def create_my_schedule(category: str, description: str, max_daily_appointments=6) -> Schedule:
     if current_user.account_type != "contractor":
-        raise Exception("You are not a customer!")
+        raise Exception("You are not a contractor!")
     
     if max_daily_appointments <= 0:
         raise Exception("You are not allowed to have less than or 0 appoinments!")
@@ -62,6 +62,8 @@ def create_my_schedule(max_daily_appointments=6) -> Schedule:
     schedule = Schedule()
     schedule.max_daily_appointments = max_daily_appointments
     schedule.contractor_id = current_user.id 
+    schedule.description = description
+    schedule.category = category
     db.session.add(schedule)
     commit_changes()
     

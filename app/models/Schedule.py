@@ -1,20 +1,51 @@
 """Store a contractor's appointments and check for conflicts and daily capacity."""
 
+# Example service categories for bookable appointments
+# - IT support (device setup, Wi-Fi troubleshooting, software help)
+# - Equipment repair (appliances, electronics, bicycles)
+# - Home repairs and maintenance (handyman work, plumbing, HVAC)
+# - Cleaning and organization (home cleaning, office cleaning, decluttering)
+# - Lawn and garden care (mowing, pruning, seasonal cleanup)
+# - Automotive services (detailing, inspections, routine maintenance)
+# - Professional consulting (business advice, project planning)
+# - Lessons and coaching (tutoring, music lessons, personal training)
+# - Personal care (haircuts, grooming, nail services)
+# - Creative and event services (photography, event planning, equipment setup)
+# - Pet care (grooming, training, pet sitting)
+VALID_CATEGORIES = ("IT support", "Equipment repair", "Home repairs and maintenance", "Cleaning and organization",
+                    "Lawn and garden care", "Automotive services", "Professional consulting", "Lessons and coaching",
+                    "Personal care", "Creative and event services", "Pet care")
 lazy from ..extensions import db
 lazy from sqlalchemy.orm import Mapped, mapped_column, relationship
 lazy from .Appointment import Appointment, Status
 lazy from .Contractor import Contractor
 lazy from datetime import datetime, date
+lazy from sqlalchemy.orm import validates
 
 class Schedule(db.Model):
     __tablename__ = "schedule"
     
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    category: Mapped[str] = mapped_column(db.String(255), nullable=True)
+    description: Mapped[str] = mapped_column(db.Text, nullable=True)
     contractor_id: Mapped[int] = mapped_column(db.Integer, db.ForeignKey("contractors.id"), nullable=False)
     max_daily_appointments: Mapped[int] = mapped_column(db.Integer, nullable=False, default=6)
     
     appointments: Mapped[list["Appointment"]] = relationship("Appointment", back_populates="schedule", cascade="all, delete-orphan", lazy="selectin")
     contractor: Mapped["Contractor"] = relationship("Contractor", back_populates="schedule")
+    
+    @validates("category")
+    def _confirm_category_is_valid(self, key, category: str) -> str:
+        found_match = False
+        category = category.strip()
+        for c in VALID_CATEGORIES:
+            c = c.strip()
+            if category == c:
+                found_match = True
+                break
+        if found_match:
+            return category
+        raise ValueError("This category does not match the set ones!")
     
     def get_appointments_for_day(self, day: date) -> list[Appointment]:
         todays_appointments = list()

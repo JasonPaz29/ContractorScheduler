@@ -51,7 +51,9 @@ def create_schedule():
     if request.method == "POST":
         try:
             max_daily_appointments = int(request.form.get("max_daily_appointments", ""))
-            create_my_schedule(max_daily_appointments)
+            category = str(request.form.get("category", ""))
+            description = str(request.form.get("description", ""))
+            create_my_schedule(category, description, max_daily_appointments)
             flash("Your schedule is ready. You can now receive appointment requests.", "success")
         except ValueError as e:
             flash(f"An error has occured: {e}", "error")

@@ -1,6 +1,5 @@
 """Load local settings and serve as the entry point for running Flask locally.
-
-TODO: Add multi-Contractor support
+TODO: 
 Add heavy customization to Contractor to allow for specialization
 Add Calendar blocks to allow for easier scheduling
 Add auto-decline feature that auto-cancels appointments that are pending an hour before they are set (Make it an option for Contractor)
