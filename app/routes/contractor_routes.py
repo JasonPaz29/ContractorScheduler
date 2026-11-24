@@ -14,7 +14,6 @@ with updated data and any messages queued by flash.
 """
 
 lazy from flask import Blueprint, render_template, redirect, url_for, request, flash
-lazy from ..services.login_services import logout as logout_service, login as login_service, register as register_service
 lazy from flask_login import current_user
 lazy from flask_login import login_required
 lazy from flask import current_app

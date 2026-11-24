@@ -18,13 +18,13 @@ def get_my_schedule() -> Schedule:
         raise Exception("A schedule does not exist for this contractor!")
     
     return schedule
-#In the Future, if multiple contractor support is added, this function will no longer work
-def get_booking_schedule() -> Schedule:
+
+def get_booking_schedule(contractor_id: int) -> Schedule:
     if current_user.account_type != "customer":
         raise Exception("You are not a customer!")
     
-    #Find the contractor
-    contractor = Contractor.query.first() #This should only be one contractor in this MVP.
+
+    contractor = Contractor.query.filter_by(id=contractor_id).first()
     
     if not contractor:
         raise Exception("There is no contractor!")
@@ -36,11 +36,11 @@ def get_booking_schedule() -> Schedule:
     
     return schedule
 
-def get_busy_times(day: date) -> list[dict[str, str]]:
+def get_busy_times(day: date, contractor_id: int) -> list[dict[str, str]]:
     if current_user.account_type != "customer":
         raise Exception("You are not a customer!")
     
-    schedule = get_booking_schedule()
+    schedule = get_booking_schedule(contractor_id=contractor_id)
     
     appointments = schedule.get_appointments_for_day(day)
     confirmed_appointments = []

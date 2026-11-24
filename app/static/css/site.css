@@ -107,9 +107,9 @@ svg { display: block; }
 .form-panel > p { margin-top: 8px; color: var(--muted); font-size: .9rem; }
 .account-form { margin-top: 28px; display: grid; gap: 20px; }
 .field label { display: block; font-size: .87rem; font-weight: 650; margin-bottom: 7px; }
-.field input { width: 100%; min-height: 49px; padding: 11px 13px; background: var(--surface); border: 1px solid #a99d8c; border-radius: 7px; color: var(--ink); line-height: 1.4; }
+.field input, .field select { width: 100%; min-height: 49px; padding: 11px 13px; background: var(--surface); border: 1px solid #a99d8c; border-radius: 7px; color: var(--ink); line-height: 1.4; }
 .field input::placeholder { color: #83786b; opacity: 1; }
-.field input:focus { border-color: var(--accent); }
+.field input:focus, .field select:focus { border-color: var(--accent); }
 .field input[aria-invalid="true"] { border-color: var(--error); }
 .field-hint { margin-top: 6px; color: var(--muted); font-size: .77rem; line-height: 1.5; }
 .field-error { margin-top: 6px; font-size: .8rem; color: var(--error); }

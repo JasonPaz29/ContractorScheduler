@@ -1,8 +1,8 @@
 """Serve the customer dashboard and handle appointment requests and changes.
 
 This Blueprint groups routes under /customer. The dashboard handles GET
-requests and passes the booking schedule to render_template, which fills in
-the Jinja page. Flask-Login's @login_required sends signed-out visitors to
+requests and passes bookable contractors and the selected schedule to the
+Jinja page. Flask-Login's @login_required sends signed-out visitors to
 the sign-in page, and the dashboard checks current_user.account_type before
 loading the customer view.
 
@@ -26,49 +26,71 @@ lazy from ..services.appointment_services import (
     cancel_appointment as cancel_appointment_service,
 )
 lazy from ..models.Appointment import Appointment
+lazy from ..models.Contractor import Contractor
+lazy from ..models.Customer import CustomerAppointmentConflict
 lazy from ..models.Schedule import Schedule
 
 customer_bp = Blueprint("customer", __name__, url_prefix="/customer")
 
-@customer_bp.route('/dashboard')
+@customer_bp.route("/dashboard", defaults={"contractor_id": None})
+@customer_bp.route("/dashboard/<int:contractor_id>")
 @login_required
-def dashboard():
-    """Show booked times and the customer's appointments, even if the schedule fails to load."""
+def dashboard(contractor_id: int | None):
+    """Show the customer's appointments and let them choose a schedule to book."""
     if current_user.account_type != "customer":
         endpoint = "contractor.dashboard" if current_user.account_type == "contractor" else "home.home"
         return redirect(url_for(endpoint))
+    contractors = []
+    schedule = None
+    status = 200
     try:
-        schedule = get_booking_schedule()
+        contractors = (
+            Contractor.query.with_entities(Contractor.id, Contractor.display_name)
+            .filter(Contractor.schedule.has())
+            .order_by(Contractor.display_name, Contractor.id)
+            .all()
+        )
+        if contractor_id is None and len(contractors) == 1:
+            contractor_id = contractors[0].id
+        if contractor_id is not None:
+            schedule = get_booking_schedule(contractor_id=contractor_id)
     except Exception:
         current_app.logger.exception("Could not load the booking schedule")
         flash("We couldn't load the booking schedule. Please try again.", "error")
-        return render_template("customer/dashboard.html", schedule=None), 503
-    return render_template("customer/dashboard.html", schedule=schedule)
+        status = 503
+    return render_template(
+        "customer/dashboard.html",
+        schedule=schedule,
+        contractors=contractors,
+        contractor_id=contractor_id,
+        schedule_unavailable=status == 503,
+    ), status
 
 @customer_bp.route("/create_appointment/<int:contractor_id>", methods=["POST"])
 @login_required
 def create_appointment(contractor_id):
     """Find the contractor's schedule by URL ID and submit a request for the form's times."""
+    dashboard_url = url_for("customer.dashboard", contractor_id=contractor_id)
     if request.method == "POST":
         schedule = Schedule.query.filter_by(contractor_id=contractor_id).first()
         if not schedule:
             flash("There was no schedule found!", "error")
-            return redirect(url_for("customer.dashboard"))
+            return redirect(dashboard_url)
         try:
             start_time = datetime.fromisoformat(request.form.get("start_time", ""))
             end_time = datetime.fromisoformat(request.form.get("end_time", ""))
             create_appointment_service(start_time=start_time, end_time=end_time, schedule=schedule)
             flash("The appointment was successfully created!", "success")
+        except CustomerAppointmentConflict as error:
+            flash(str(error), "error")
         except ValueError:
             current_app.logger.exception("The times were not inputted correctly!")
             flash("Please enter valid start and end dates and times, with the end after the start.", "error")
-            return redirect(url_for("customer.dashboard"))
         except Exception as e:
             current_app.logger.exception(e)
             flash("We couldn't create your appointment. Please check the times and try again.", "error")
-            return redirect(url_for("customer.dashboard"))
 
-    return redirect(url_for("customer.dashboard"))
+    return redirect(dashboard_url)
 
 @customer_bp.route("/cancel_appointment/<int:appointment_id>", methods=["POST"])
 @login_required

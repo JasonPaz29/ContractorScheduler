@@ -113,6 +113,72 @@ class AppointmentRouteTests(unittest.TestCase):
         self.assertEqual(self.snapshot(appointment_id)[0], Status.CANCELED)
         self.assertEqual(self.post(self.customer, cancel)[0], "error")
 
+    def test_customer_can_choose_and_book_with_a_second_contractor(self):
+        with self.app.app_context():
+            second = Contractor("Second Contractor", "second", "second@example.com", PREVIEW_PASSWORD)
+            schedule = Schedule(contractor=second)
+            db.session.add(schedule)
+            db.session.commit()
+            second_id = second.id
+            schedule_id = schedule.id
+
+        dashboard = f"/customer/dashboard/{second_id}"
+        home = self.customer.get("/customer/dashboard").get_data(as_text=True)
+        self.assertIn(f'href="/customer/dashboard/{self.contractor_id}"', home)
+        self.assertIn(f'href="{dashboard}"', home)
+        self.assertNotIn("data-new-appointment", home)
+        self.assertIn('id="your-appointments"', home)
+
+        selected = self.customer.get(dashboard).get_data(as_text=True)
+        self.assertIn("Second Contractor will review the request", selected)
+        self.assertNotIn("data-start=", selected)
+        action = self.form_action(self.customer, dashboard, f"create_appointment/{second_id}")
+
+        for data in (self.times(), {"start_time": "invalid"}):
+            response = self.customer.post(action, data=data)
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.location, dashboard)
+
+        with self.app.app_context():
+            appointment = Appointment.query.filter_by(customer_id=self.customer_id, start_time=self.start).one()
+            self.assertEqual(appointment.schedule_id, schedule_id)
+
+    def test_customer_overlap_across_contractors_blocks_booking_and_rescheduling(self):
+        appointment_id = self.new_request()
+        original = self.snapshot(appointment_id)
+        blocked_start = self.start + timedelta(hours=2)
+        blocked_end = blocked_start + timedelta(hours=1)
+        with self.app.app_context():
+            second = Contractor("Second Contractor", "second", "second@example.com", PREVIEW_PASSWORD)
+            schedule = Schedule(contractor=second)
+            db.session.add(schedule)
+            db.session.flush()
+            customer = db.session.get(User, self.customer_id)
+            blocking = customer.request_appointment(blocked_start, blocked_end, schedule)
+            db.session.add(blocking)
+            db.session.commit()
+            blocking_id = blocking.id
+
+        for status in (Status.PENDING, Status.ACCEPETED):
+            with self.subTest(status=status):
+                with self.app.app_context():
+                    db.session.get(Appointment, blocking_id).status = status
+                    db.session.commit()
+
+                proposed = self.times(blocked_start, blocked_end)
+                response = self.customer.post(
+                    f"/customer/create_appointment/{self.contractor_id}", data=proposed, follow_redirects=True
+                )
+                self.assertIn(b"You already have an appointment during that time.", response.data)
+                with self.app.app_context():
+                    bookings = Appointment.query.filter_by(customer_id=self.customer_id, start_time=blocked_start).all()
+                    self.assertEqual([booking.id for booking in bookings], [blocking_id])
+
+                for client, role in ((self.customer, "customer"), (self.contractor, "contractor")):
+                    message = self.post(client, f"/{role}/reschedule_appointment/{appointment_id}", proposed)
+                    self.assertEqual(message, ("error", "The customer already has an appointment during that time."))
+                    self.assertEqual(self.snapshot(appointment_id), original)
+
     def test_conflicting_customer_reschedule_has_one_error_and_keeps_times(self):
         appointment_id = self.new_request()
         original = self.snapshot(appointment_id)

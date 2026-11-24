@@ -16,8 +16,6 @@ lazy from .email_services import (
     send_reschedule_email,
 )
 
-#TODO Add Emails to confirmation, Rejection, Cancellation (only if Appointment is confirmed)
-
 #Best helper function!!
 def commit_changes() -> None:
     try:
@@ -119,6 +117,8 @@ def reschedule_appointment(appointment: Appointment, new_start: datetime, new_en
         proposed = Appointment()
         proposed.start_time = new_start
         proposed.end_time = new_end
+        if appointment.customer.has_appointment_conflict(proposed, exclude_id=appointment.id):
+            raise ValueError("The customer already has an appointment during that time.")
         if schedule.check_conflict(proposed, exclude=appointment):
             raise ValueError("The proposed time conflicts with another appointment.")
         if schedule.check_daily_capacity(new_start.date(), exclude=appointment):

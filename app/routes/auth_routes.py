@@ -56,19 +56,19 @@ def register():
         username = request.form.get("username", "").strip()
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
+        choice = request.form.get("choice", "")
         form_values = {"display_name": display_name, "username": username, "email": email}
         try:
             if not display_name or not username or not email or not password.strip():
                 raise ValueError("Please fill in your name, username, email, and password.")
             if len(display_name) > 155 or len(username) > 200:
                 raise ValueError("Please shorten your name or username and try again.")
-            # Public registration creates customers; contractor setup stays separate.
             register_service(
                 display_name=display_name,
                 username=username,
                 email=email,
                 password=password,
-                choice="1",
+                choice=choice,
             )
         except SQLAlchemyError:
             flash("We couldn't create your account right now. Please try again.", "error")

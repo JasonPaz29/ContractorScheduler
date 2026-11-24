@@ -7,6 +7,10 @@ lazy from .Appointment import Appointment, Status
 lazy from datetime import datetime
 lazy from .Schedule import Schedule
 
+class CustomerAppointmentConflict(ValueError):
+    """The requested time overlaps one of the customer's appointments."""
+
+
 class Customer(User):
     __tablename__ = "customers"
     
@@ -18,6 +22,14 @@ class Customer(User):
     #Mapped for VSCode issues.
     appointments: Mapped[list["Appointment"]] = relationship("Appointment", back_populates="customer", cascade="all, delete-orphan", lazy="selectin")
     
+    def has_appointment_conflict(self, proposed: Appointment, *, exclude_id: int | None = None) -> bool:
+        for other in self.appointments:
+            if exclude_id is not None and other.id == exclude_id:
+                continue
+            if other.status in (Status.PENDING, Status.ACCEPETED) and proposed.overlaps_with_another(other):
+                return True
+        return False
+
     def request_appointment(self, start_time: datetime, end_time: datetime, schedule: Schedule) -> Appointment:
         if self.id is None:
             raise ValueError("The customer must be saved first.")
@@ -28,6 +40,9 @@ class Customer(User):
         appointment.check_start_end_time(start_time, end_time)
         appointment.start_time = start_time
         appointment.end_time = end_time
+        if self.has_appointment_conflict(appointment):
+            raise CustomerAppointmentConflict("You already have an appointment during that time.")
+
         appointment.customer_id = self.id
         appointment.schedule_id = schedule.id
         appointment.status = Status.PENDING

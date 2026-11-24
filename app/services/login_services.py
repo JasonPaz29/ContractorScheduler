@@ -1,11 +1,13 @@
-"""Register accounts, load users from their sessions, and handle sign-in and sign-out."""
-
 lazy from ..extensions import db, login_manager
 lazy from ..models.User import User
 lazy from ..models.Customer import Customer
 lazy from..models.Contractor import Contractor
 lazy from flask_login import login_user, logout_user
 lazy from sqlalchemy import or_
+"""
+This file handles loading the user as well as registering the user and adding them to the database.
+This file also handles logging in the user as well logging them out.
+"""
 
 
 @login_manager.user_loader
@@ -28,10 +30,12 @@ def register(display_name:str, username: str, email: str,  password: str, choice
     if existing_user:
         raise Exception("This username/email has already been taken!")
     
-    if choice == "1":
+    if choice == "customer":
         user = Customer(username=username, display_name=display_name, email=email,password=password)
-    else:
+    elif choice == "contractor":
         user = Contractor(username=username, display_name=display_name, email=email, password=password)
+    else:
+        raise Exception("You are trying to make an account with an invalid type")
     try:
         db.session.add(user)
         db.session.commit()

@@ -103,7 +103,8 @@ class FrontendTests(unittest.TestCase):
              "/contractor/reject_appointment/<int:appointment_id>",
              "/contractor/reschedule_appointment/<int:appointment_id>",
              "/contractor/cancel_appointment/<int:appointment_id>",
-             "/customer/dashboard", "/contractor/dashboard", "/contractor/schedule", "/static/<path:filename>"},
+             "/customer/dashboard", "/customer/dashboard/<int:contractor_id>",
+             "/contractor/dashboard", "/contractor/schedule", "/static/<path:filename>"},
         )
 
     def test_public_pages_and_static_assets_render(self):
@@ -111,8 +112,12 @@ class FrontendTests(unittest.TestCase):
             with self.subTest(url=url):
                 with self.client.get(url) as response:
                     self.assertEqual(response.status_code, 200)
-        self.assertIn(b'for="display_name"', self.client.get("/auth/register").data)
-        self.assertIn(b'name="email" type="email"', self.client.get("/auth/register").data)
+        registration_page = self.client.get("/auth/register").data
+        self.assertIn(b'for="display_name"', registration_page)
+        self.assertIn(b'name="email" type="email"', registration_page)
+        self.assertIn(b'<select id="choice" name="choice" required>', registration_page)
+        self.assertIn(b'<option value="customer">Customer</option>', registration_page)
+        self.assertIn(b'<option value="contractor">Contractor</option>', registration_page)
         self.assertIn(b'name="identifier"', self.client.get("/auth/login").data)
 
     def test_failed_login_renders_error_and_preserves_identifier_only(self):
@@ -124,27 +129,33 @@ class FrontendTests(unittest.TestCase):
         self.assertIn(b'value="alex"', response.data)
         self.assertNotIn(b"wrong-password-sentinel", response.data)
 
-    def test_signup_creates_customer_and_success_feedback(self):
-        response = self.client.post("/auth/register", data={
-            "display_name": "New Customer", "username": "new_customer", "email": "new_customer@EXAMPLE.COM", "password": PREVIEW_PASSWORD,
-        }, follow_redirects=True)
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Your account is ready", response.data)
-        with self.app.app_context():
-            user = User.query.filter_by(username="new_customer").one()
-            self.assertIsInstance(user, Customer)
-            self.assertEqual(user.display_name, "New Customer")
-            self.assertEqual(user.email, "new_customer@example.com")
+    def test_signup_creates_selected_account_type_and_success_feedback(self):
+        for choice, model in (("customer", Customer), ("contractor", Contractor)):
+            with self.subTest(choice=choice):
+                username = f"new_{choice}"
+                display_name = f"New {choice.title()}"
+                response = self.client.post("/auth/register", data={
+                    "display_name": display_name, "username": username, "email": f"{username}@EXAMPLE.COM",
+                    "password": PREVIEW_PASSWORD, "choice": choice,
+                }, follow_redirects=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"Your account is ready", response.data)
+                with self.app.app_context():
+                    user = User.query.filter_by(username=username).one()
+                    self.assertIsInstance(user, model)
+                    self.assertEqual(user.display_name, display_name)
+                    self.assertEqual(user.email, f"{username}@example.com")
 
     def test_duplicate_and_missing_registration_fields_render_errors(self):
         for data in [
-            {"display_name": "Alex", "username": "alex", "email": "different@example.com", "password": PREVIEW_PASSWORD},
-            {"username": "missing_name", "email": "missing_name@example.com", "password": PREVIEW_PASSWORD},
+            {"display_name": "Alex", "username": "alex", "email": "different@example.com", "password": PREVIEW_PASSWORD, "choice": "contractor"},
+            {"username": "missing_name", "email": "missing_name@example.com", "password": PREVIEW_PASSWORD, "choice": "contractor"},
         ]:
             with self.subTest(data=data["username"]):
                 response = self.client.post("/auth/register", data=data)
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(b'role="alert"', response.data)
+                self.assertIn(b'<option value="contractor" selected>', response.data)
                 self.assertNotIn(PREVIEW_PASSWORD.encode(), response.data)
 
     def test_email_registration_errors_preserve_safe_values(self):
@@ -152,7 +163,7 @@ class FrontendTests(unittest.TestCase):
             with self.subTest(email=email):
                 response = self.client.post("/auth/register", data={
                     "display_name": "Email Customer", "username": "email_customer",
-                    "email": email, "password": PREVIEW_PASSWORD,
+                    "email": email, "password": PREVIEW_PASSWORD, "choice": "customer",
                 })
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(b'role="alert"', response.data)
