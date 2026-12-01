@@ -2,16 +2,22 @@
 
 from flask import Flask, current_app
 from .config import Config
-from .extensions import db, migrate, login_manager, mail
-
+from .extensions import db, migrate, login_manager, mail, scheduler
+from .services.auto_decline import decline_old_appointments
+import atexit
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
-    
+    def run_auto_decline():
+            with app.app_context():
+                decline_old_appointments()
     db.init_app(app)
     migrate.init_app(app, db)
     mail.init_app(app)
+    scheduler.add_job(func=run_auto_decline, trigger="interval", minutes=5)
+    
+    
     
     login_manager.init_app(app)
     login_manager.login_view = "auth.login" #type: ignore

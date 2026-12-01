@@ -1,0 +1,33 @@
+# Version control and local configuration
+.git
+**/.env
+**/.env.*
+.python-version
+
+# Virtual environments and Python artifacts
+**/.venv
+**/venv
+**/env
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+.coverage.*
+htmlcov
+build
+dist
+**/*.egg-info
+
+# Local databases and development files
+instance
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.log
+**/.DS_Store
+**/._*
