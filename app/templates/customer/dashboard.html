@@ -121,15 +121,15 @@
         <div class="field"><label for="request-end">End date and time</label><input id="request-end" name="end_time" type="datetime-local" step="60" required></div>
       </div>
       <p class="field-error" role="alert" data-time-error hidden></p>
-      <div class="form-actions"><button class="button" type="submit">Send appointment request</button><a class="text-link" href="#booking-calendar">Check booked times</a></div>
+      <div class="form-actions"><button class="button" type="submit">Send appointment request</button><a class="text-link" href="#booking-calendar">Check booked and unavailable times</a></div>
     </form>
   </section>
   <div id="booking-calendar" data-schedule-calendar="customer">
-  <noscript><p class="no-js-note">The interactive calendar needs JavaScript. You can still read the appointment list below.</p></noscript>
+  <noscript><p class="no-js-note">The interactive calendar needs JavaScript. Booked times and break schedules are listed below.</p></noscript>
   <div class="schedule-layout" data-calendar-ui hidden>
-    <section class="calendar-panel" aria-label="Booked-times calendar">
+    <section class="calendar-panel" aria-label="Contractor availability calendar">
       <div class="panel-topline">
-        <span class="section-label">Booked times</span>
+        <span class="section-label">Contractor availability</span>
         <button class="today-button" type="button" data-calendar-today>Today</button>
       </div>
       <div class="calendar-toolbar">
@@ -142,7 +142,8 @@
       <div class="calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
       <p class="sr-only" id="calendar-help">Use the arrow keys to move between days, or use the date field below.</p>
       <div class="calendar-grid" data-calendar-grid role="group" aria-label="Choose a day" aria-describedby="calendar-help"></div>
-      <p class="calendar-legend"><span class="legend-dot" aria-hidden="true"></span>A dot marks a day with confirmed bookings</p>
+      <p class="calendar-legend"><span class="legend-dot" aria-hidden="true"></span>Confirmed booking</p>
+      <p class="calendar-legend break-legend"><span class="legend-dash" aria-hidden="true"></span>Unavailable during a break</p>
       <label class="date-picker-label">Go to a date<input type="date" data-date-picker aria-label="Go to a date"></label>
     </section>
     <section class="agenda-panel" aria-labelledby="selected-day">
@@ -152,16 +153,25 @@
       <ul class="agenda-list" data-agenda-list></ul>
       <div class="empty-state" data-agenda-empty>
         <span class="empty-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 20 20" fill="none"><rect x="3" y="4" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M3 8h14M7 2v4M13 2v4m-6 6 2 2 4-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-        <h3>No confirmed bookings shown</h3>
-        <p>There are no confirmed bookings listed for this date. Choose another day to see its booked times.</p>
+        <h3>No bookings or breaks listed</h3>
+        <p>Choose another date to check its booked and unavailable times.</p>
       </div>
-      <p class="agenda-note">A date with no bookings is not a confirmed appointment. Your contractor confirms each appointment.</p>
+      <p class="agenda-note">Your contractor reviews and confirms each appointment request.</p>
       <a class="text-link" href="#request-appointment">Request an appointment</a>
       <p class="sr-only" data-calendar-announcement role="status" aria-live="polite" aria-atomic="true"></p>
     </section>
   </div>
-  <section data-calendar-source class="appointments-section" aria-label="All confirmed booking times">
-    <h2>Confirmed booking times</h2>
+  {% macro break_row(block, repeat='') %}
+    <li class="appointment-row" data-start="{{ block.start_time.isoformat() }}" data-end="{{ block.end_time.isoformat() }}" data-status="BREAK"{% if repeat %} data-repeat="{{ repeat }}"{% endif %}>
+      <div class="appointment-main">
+        <strong>{{ 'Daily break starting' if repeat == 'DAILY' else 'Weekly break starting' if repeat == 'WEEKLY' else 'Break on' }} {{ block.start_time.strftime('%A, %B %d, %Y') }}</strong>
+        <p>{{ block.start_time.strftime('%I:%M %p').lstrip('0') }} – {% if block.start_time.date() != block.end_time.date() %}{{ block.end_time.strftime('%B %d, %Y') }} at {% endif %}{{ block.end_time.strftime('%I:%M %p').lstrip('0') }}</p>
+      </div>
+      <span class="status status-unavailable">Unavailable</span>
+    </li>
+  {% endmacro %}
+  <section data-calendar-source class="appointments-section" aria-label="Booked and unavailable times">
+    <h2>Booked and unavailable times</h2>
     <ul class="appointment-list">
       {% for appointment in schedule.appointments|sort(attribute='start_time') %}
       {% if appointment.status.name == 'ACCEPETED' %}
@@ -170,6 +180,12 @@
         <span class="status status-confirmed">Booked</span>
       </li>
       {% endif %}
+      {% endfor %}
+      {% for block in schedule.blocks|sort(attribute='start_time') %}
+      {{ break_row(block) }}
+      {% endfor %}
+      {% for block in schedule.recurring_blocks|sort(attribute='start_time') %}
+      {{ break_row(block, block.type_of_break.name) }}
       {% endfor %}
     </ul>
   </section>
@@ -196,7 +212,7 @@
     <div class="section-empty" data-filter-empty hidden><h3>No appointments in this view.</h3><p>Choose another filter to see your other appointments.</p></div>
     <p class="sr-only" role="status" data-filter-announcement aria-live="polite" aria-atomic="true"></p>
     {% else %}
-    <div class="section-empty"><h3>Your appointments will appear here.</h3><p>Once an appointment is arranged, you'll see its date, time, and confirmation status in this space.</p>{% if schedule %}<a class="text-link" href="#booking-calendar">Check booked times <span aria-hidden="true">&nbsp;↑</span></a>{% endif %}</div>
+    <div class="section-empty"><h3>Your appointments will appear here.</h3><p>Once an appointment is arranged, you'll see its date, time, and confirmation status in this space.</p>{% if schedule %}<a class="text-link" href="#booking-calendar">Check booked and unavailable times <span aria-hidden="true">&nbsp;↑</span></a>{% endif %}</div>
     {% endif %}
   </section>
 </main>

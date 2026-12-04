@@ -1,17 +1,5 @@
 """Store a contractor's appointments and check for conflicts and daily capacity."""
 
-# Example service categories for bookable appointments
-# - IT support (device setup, Wi-Fi troubleshooting, software help)
-# - Equipment repair (appliances, electronics, bicycles)
-# - Home repairs and maintenance (handyman work, plumbing, HVAC)
-# - Cleaning and organization (home cleaning, office cleaning, decluttering)
-# - Lawn and garden care (mowing, pruning, seasonal cleanup)
-# - Automotive services (detailing, inspections, routine maintenance)
-# - Professional consulting (business advice, project planning)
-# - Lessons and coaching (tutoring, music lessons, personal training)
-# - Personal care (haircuts, grooming, nail services)
-# - Creative and event services (photography, event planning, equipment setup)
-# - Pet care (grooming, training, pet sitting)
 VALID_CATEGORIES = ("IT support", "Equipment repair", "Home repairs and maintenance", "Cleaning and organization",
                     "Lawn and garden care", "Automotive services", "Professional consulting", "Lessons and coaching",
                     "Personal care", "Creative and event services", "Pet care")
@@ -21,6 +9,8 @@ lazy from .Appointment import Appointment, Status
 lazy from .Contractor import Contractor
 lazy from datetime import datetime, date
 lazy from sqlalchemy.orm import validates
+from .ScheduleBlock import ScheduleBlock
+from .RecurringScheduleBlock import RecurringScheduleBlock
 
 class Schedule(db.Model):
     __tablename__ = "schedule"
@@ -30,9 +20,12 @@ class Schedule(db.Model):
     description: Mapped[str] = mapped_column(db.Text, nullable=True)
     contractor_id: Mapped[int] = mapped_column(db.Integer, db.ForeignKey("contractors.id"), nullable=False)
     max_daily_appointments: Mapped[int] = mapped_column(db.Integer, nullable=False, default=6)
+    allow_auto_decline: Mapped[bool] = mapped_column(db.Boolean, default=False, nullable=False)
     
     appointments: Mapped[list["Appointment"]] = relationship("Appointment", back_populates="schedule", cascade="all, delete-orphan", lazy="selectin")
     contractor: Mapped["Contractor"] = relationship("Contractor", back_populates="schedule")
+    blocks: Mapped[list["ScheduleBlock"]] = relationship("ScheduleBlock", back_populates="schedule", cascade="all, delete-orphan")
+    recurring_blocks: Mapped[list["RecurringScheduleBlock"]] = relationship("RecurringScheduleBlock", back_populates="schedule", cascade="all, delete-orphan")
     
     @validates("category")
     def _confirm_category_is_valid(self, key, category: str) -> str:
@@ -78,5 +71,20 @@ class Schedule(db.Model):
     def can_accept(self, appointment: Appointment):
         if self.check_conflict(appointment) or self.check_daily_capacity(appointment.start_time.date(), exclude=appointment):
             return False
+        schedule = appointment.schedule
+        if schedule.is_blocked(appointment.start_time, appointment.end_time):
+            return False
         return True
 
+    def is_blocked(self, start_time: datetime, end_time: datetime) -> bool:
+        if end_time <= start_time:
+            return False
+        for block in self.blocks:
+            if start_time < block.end_time and block.start_time < end_time:
+                return True
+
+        for rule in self.recurring_blocks:
+            if rule.occurrences_between(start_time, end_time):
+                return True
+
+        return False

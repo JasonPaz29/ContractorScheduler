@@ -89,6 +89,25 @@
     {{ appointment_actions(appointment) }}
   </li>
 {%- endmacro %}
+{% macro break_fields(prefix, recurring=false) %}
+  <div class="time-fields">
+    <div class="field">
+      <label for="{{ prefix }}-start">{{ 'First start date and time' if recurring else 'Start date and time' }}</label>
+      <input id="{{ prefix }}-start" name="start_time" type="datetime-local" required>
+    </div>
+    <div class="field">
+      <label for="{{ prefix }}-end">{{ 'First end date and time' if recurring else 'End date and time' }}</label>
+      <input id="{{ prefix }}-end" name="end_time" type="datetime-local" aria-describedby="{{ prefix }}-time-error" required>
+    </div>
+  </div>
+  <p class="field-error" id="{{ prefix }}-time-error" role="alert" data-time-error hidden></p>
+{% endmacro %}
+
+{% macro break_range(block) %}
+  <time datetime="{{ block.start_time.isoformat() }}">{{ block.start_time.strftime('%b %d, %Y, %I:%M %p') }}</time>
+  – <time datetime="{{ block.end_time.isoformat() }}">{{ block.end_time.strftime('%b %d, %Y, %I:%M %p' if block.start_time.date() != block.end_time.date() else '%I:%M %p') }}</time>
+{% endmacro %}
+
 {% set appointments = schedule.appointments|sort(attribute='start_time') if schedule else [] %}
 {% set confirmed = appointments|selectattr('status.name', 'equalto', 'ACCEPETED')|list %}
 {% set pending = appointments|selectattr('status.name', 'equalto', 'PENDING')|list %}
@@ -165,6 +184,44 @@
     </ul>
   </section>
 </div>
+  <section class="form-panel break-panel" aria-labelledby="breaks-heading">
+    <h2 id="breaks-heading">Breaks</h2>
+    <div class="break-actions">
+      <details class="appointment-action">
+        <summary class="button button-secondary button-small">Add one-time break</summary>
+        <form class="action-form" action="{{ url_for('contractor.create_long_break') }}" method="post" data-action-form data-time-range-form data-submitting-label="Saving break…">
+          {{ break_fields('one-time-break') }}
+          <div class="form-actions"><button class="button button-small" type="submit">Save one-time break</button></div>
+        </form>
+      </details>
+      <details class="appointment-action">
+        <summary class="button button-secondary button-small">Add recurring break</summary>
+        <form class="action-form" action="{{ url_for('contractor.create_recurring_break') }}" method="post" data-action-form data-time-range-form data-submitting-label="Saving break…">
+          {{ break_fields('recurring-break', true) }}
+          <div class="field">
+            <label for="break-repeat">Repeat</label>
+            <select id="break-repeat" name="type_of_break" aria-describedby="break-repeat-hint" required>
+              <option value="" disabled selected>Choose a frequency</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+            </select>
+            <p class="field-hint" id="break-repeat-hint">Weekly breaks repeat on the same day of the week as their first start date.</p>
+          </div>
+          <div class="form-actions"><button class="button button-small" type="submit">Save recurring break</button></div>
+        </form>
+      </details>
+    </div>
+    {% if schedule.blocks or schedule.recurring_blocks %}
+    <ul class="break-list" aria-label="Saved breaks">
+      {% for block in schedule.blocks|sort(attribute='start_time') %}
+      <li><strong>One-time break</strong><span>{{ break_range(block) }}</span></li>
+      {% endfor %}
+      {% for block in schedule.recurring_blocks|sort(attribute='start_time') %}
+      <li><strong>{{ 'Daily' if block.type_of_break.name == 'DAILY' else 'Weekly' }} break{% if block.type_of_break.name == 'WEEKLY' %} · {{ block.start_time.strftime('%A') }}{% endif %}</strong><span>First occurrence · {{ break_range(block) }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
   <section class="appointments-section" aria-labelledby="pending-heading">
     <div class="section-heading"><div><h2 id="pending-heading">Awaiting your reply</h2><p>These requests haven't been confirmed.</p></div><span class="section-count" aria-label="{{ pending|length }} pending requests">{{ pending|length }}</span></div>
     {% if pending %}
@@ -216,6 +273,13 @@
         <label for="max_daily_appointments">Daily appointment limit</label>
         <input id="max_daily_appointments" name="max_daily_appointments" type="number" min="1" step="1" value="6" required aria-describedby="daily-limit-hint">
         <p class="field-hint" id="daily-limit-hint">The most appointments you want to accept in one day. Start with 6, or choose a number that suits you.</p>
+      </div>
+      <div>
+        <label class="checkbox-option" for="allow-auto-decline">
+          <input id="allow-auto-decline" name="allow_auto_decline" type="checkbox" value="on" aria-describedby="auto-decline-hint">
+          Automatically decline pending requests
+        </label>
+        <p class="field-hint" id="auto-decline-hint">Decline requests that are still pending within an hour of their start time.</p>
       </div>
       <button class="button form-submit" type="submit">Create my schedule</button>
     </form>

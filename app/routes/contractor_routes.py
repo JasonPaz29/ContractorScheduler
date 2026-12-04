@@ -17,7 +17,7 @@ lazy from flask import Blueprint, render_template, redirect, url_for, request, f
 lazy from flask_login import current_user
 lazy from flask_login import login_required
 lazy from flask import current_app
-lazy from ..services.schedule_services import get_my_schedule, create_my_schedule
+lazy from ..services.schedule_services import get_my_schedule, create_my_schedule, create_block, create_recurring_block
 lazy from ..models.Appointment import Appointment
 lazy from ..services.appointment_services import (
     confirm_appointment as confirm_appointment_service,
@@ -26,6 +26,7 @@ lazy from ..services.appointment_services import (
     cancel_appointment as cancel_appointment_service,
 )
 lazy from datetime import datetime
+lazy from ..models.RecurringScheduleBlock import Recurrence
 contractor_bp = Blueprint("contractor", __name__, url_prefix="/contractor")
 
 @contractor_bp.route("/dashboard")
@@ -53,7 +54,8 @@ def create_schedule():
             max_daily_appointments = int(request.form.get("max_daily_appointments", ""))
             category = str(request.form.get("category", ""))
             description = str(request.form.get("description", ""))
-            create_my_schedule(category, description, max_daily_appointments)
+            allow_auto_decline = bool(request.form.get("allow_auto_decline"))
+            create_my_schedule(category, description, max_daily_appointments, allow_auto_decline)
             flash("Your schedule is ready. You can now receive appointment requests.", "success")
         except ValueError as e:
             flash(f"An error has occured: {e}", "error")
@@ -144,4 +146,45 @@ def cancel_appointment(appointment_id):
             current_app.logger.exception(e)
             flash("The appointment could not be cancelled!", "error")
             return redirect(url_for("contractor.dashboard"))
+    return redirect(url_for("contractor.dashboard"))
+
+def _read_break_times() -> tuple[datetime, datetime]:
+    try:
+        start_time = datetime.fromisoformat(request.form.get("start_time", ""))
+        end_time = datetime.fromisoformat(request.form.get("end_time", ""))
+    except ValueError:
+        raise ValueError("Enter valid start and end dates and times.") from None
+    return start_time, end_time
+
+
+@contractor_bp.route("/create_long_break", methods=["POST"])
+@login_required
+def create_long_break():
+    try:
+        create_block(*_read_break_times())
+        flash("One-time break added.", "success")
+    except ValueError as error:
+        flash(str(error), "error")
+    except Exception:
+        current_app.logger.exception("Could not create a one-time break")
+        flash("The break could not be saved. Try again.", "error")
+    return redirect(url_for("contractor.dashboard"))
+
+@contractor_bp.route("/create_recurring_break", methods=["POST"])
+@login_required
+def create_recurring_break():
+    try:
+        start_time, end_time = _read_break_times()
+        repeat = {"daily": Recurrence.DAILY, "weekly": Recurrence.WEEKLY}.get(
+            request.form.get("type_of_break", "")
+        )
+        if repeat is None:
+            raise ValueError("Choose whether the break repeats daily or weekly.")
+        create_recurring_block(start_time, end_time, repeat)
+        flash("Recurring break added.", "success")
+    except ValueError as error:
+        flash(str(error), "error")
+    except Exception:
+        current_app.logger.exception("Could not create a recurring break")
+        flash("The break could not be saved. Try again.", "error")
     return redirect(url_for("contractor.dashboard"))

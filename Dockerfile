@@ -20,4 +20,5 @@ COPY . .
 EXPOSE 5001
 
 # Start the Flask app with Gunicorn (replace 'app:app' with 'filename:flask_instance_name')
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
 CMD ["python3", "run.py"]

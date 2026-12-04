@@ -16,6 +16,7 @@ from app.models.Customer import Customer
 from app.models.Contractor import Contractor
 from app.models.Schedule import Schedule, VALID_CATEGORIES
 from app.models.Appointment import Appointment, Status
+from app.models.RecurringScheduleBlock import Recurrence
 
 
 PREVIEW_PASSWORD = "preview-password-only"
@@ -104,6 +105,7 @@ class FrontendTests(unittest.TestCase):
              "/contractor/reject_appointment/<int:appointment_id>",
              "/contractor/reschedule_appointment/<int:appointment_id>",
              "/contractor/cancel_appointment/<int:appointment_id>",
+             "/contractor/create_long_break", "/contractor/create_recurring_break",
              "/customer/dashboard", "/customer/dashboard/<int:contractor_id>",
              "/contractor/dashboard", "/contractor/schedule", "/static/<path:filename>"},
         )
@@ -224,6 +226,55 @@ class FrontendTests(unittest.TestCase):
         self.assertIn(b"Nina Patel", response.data)
         self.assertIn(b"Awaiting your reply", response.data)
 
+    def test_contractor_break_forms_save_and_show_breaks(self):
+        self.sign_in("sam")
+        page = self.client.get("/contractor/dashboard").get_data(as_text=True)
+        self.assertIn('action="/contractor/create_long_break"', page)
+        self.assertIn('action="/contractor/create_recurring_break"', page)
+        self.assertIn('<option value="daily">Daily</option>', page)
+        self.assertIn('<option value="weekly">Weekly</option>', page)
+
+        start = (datetime.now() + timedelta(days=7)).replace(hour=12, minute=0, second=0, microsecond=0)
+        end = start + timedelta(minutes=30)
+        one_time = self.client.post("/contractor/create_long_break", data={
+            "start_time": start.isoformat(), "end_time": end.isoformat(),
+        }, follow_redirects=True)
+        self.assertIn(b"One-time break added.", one_time.data)
+
+        for repeat, hour in [("daily", 13), ("weekly", 14)]:
+            with self.subTest(repeat=repeat):
+                recurring = self.client.post("/contractor/create_recurring_break", data={
+                    "start_time": start.replace(hour=hour).isoformat(),
+                    "end_time": end.replace(hour=hour).isoformat(),
+                    "type_of_break": repeat,
+                }, follow_redirects=True)
+                self.assertIn(b"Recurring break added.", recurring.data)
+                self.assertIn(f"<strong>{repeat.title()} break".encode(), recurring.data)
+
+        invalid = self.client.post("/contractor/create_recurring_break", data={
+            "start_time": end.isoformat(), "end_time": start.isoformat(), "type_of_break": "daily",
+        }, follow_redirects=True)
+        self.assertIn(b"Choose an end time after the start time.", invalid.data)
+        self.assertNotIn(b"Recurring break added.", invalid.data)
+
+        with self.app.app_context():
+            schedule = Contractor.query.filter_by(username="sam").one().schedule
+            self.assertEqual([(block.start_time, block.end_time) for block in schedule.blocks], [(start, end)])
+            self.assertCountEqual([block.type_of_break for block in schedule.recurring_blocks], [Recurrence.DAILY, Recurrence.WEEKLY])
+
+    def test_schedule_setup_can_enable_auto_decline(self):
+        with self.app.app_context():
+            db.session.add(Contractor("Casey Green", "casey", "casey@example.com", PREVIEW_PASSWORD))
+            db.session.commit()
+
+        self.sign_in("casey")
+        response = self.client.post("/contractor/schedule", data={
+            "category": "IT support", "max_daily_appointments": "4", "allow_auto_decline": "on",
+        }, follow_redirects=True)
+        self.assertIn(b"Your schedule is ready", response.data)
+        with self.app.app_context():
+            self.assertTrue(Contractor.query.filter_by(username="casey").one().schedule.allow_auto_decline)
+
     def test_schedule_setup_shows_saved_service_details_on_both_dashboards(self):
         with self.app.app_context():
             contractor = Contractor("Casey Green", "casey", "casey@example.com", PREVIEW_PASSWORD)
@@ -237,6 +288,9 @@ class FrontendTests(unittest.TestCase):
         self.assertIn('<select id="category" name="category" required>', setup)
         self.assertEqual(tuple(re.findall(r'<option value="([^"]+)">', setup)), VALID_CATEGORIES)
         self.assertIn('<textarea id="description" name="description"', setup)
+        checkbox = re.search(r'<input[^>]+name="allow_auto_decline"[^>]*>', setup).group()
+        self.assertIn('type="checkbox"', checkbox)
+        self.assertNotIn("checked", checkbox)
 
         description = "Wi-Fi & device setup.\nOn-site visits available."
         response = self.client.post("/contractor/schedule", data={
@@ -246,6 +300,8 @@ class FrontendTests(unittest.TestCase):
         self.assertIn(b"Your schedule is ready", response.data)
         self.assertIn(b'<p class="eyebrow">IT support</p>', response.data)
         self.assertIn(b"Wi-Fi &amp; device setup.\nOn-site visits available.", response.data)
+        with self.app.app_context():
+            self.assertFalse(Contractor.query.filter_by(username="casey").one().schedule.allow_auto_decline)
 
         self.client.get("/auth/logout")
         self.sign_in("alex")

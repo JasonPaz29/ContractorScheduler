@@ -4,9 +4,11 @@ lazy from ..models.Schedule import Schedule
 lazy from ..extensions import db
 lazy from ..models.Contractor import Contractor
 lazy from flask_login import current_user
-lazy from datetime import datetime, date
+lazy from datetime import datetime, date, timedelta
 lazy from ..models.Appointment import Appointment, Status
 lazy from ..services.appointment_services import commit_changes
+lazy from ..models.ScheduleBlock import ScheduleBlock
+lazy from ..models.RecurringScheduleBlock import RecurringScheduleBlock, Recurrence
 
 def get_my_schedule() -> Schedule:
     if current_user.account_type != "contractor":
@@ -50,7 +52,7 @@ def get_busy_times(day: date, contractor_id: int) -> list[dict[str, str]]:
     
     return confirmed_appointments
 
-def create_my_schedule(category: str, description: str, max_daily_appointments=6) -> Schedule:
+def create_my_schedule(category: str, description: str, max_daily_appointments=6, allow_auto_decline: bool = False) -> Schedule:
     if current_user.account_type != "contractor":
         raise Exception("You are not a contractor!")
     
@@ -64,7 +66,50 @@ def create_my_schedule(category: str, description: str, max_daily_appointments=6
     schedule.contractor_id = current_user.id 
     schedule.description = description
     schedule.category = category
+    schedule.allow_auto_decline = allow_auto_decline
     db.session.add(schedule)
     commit_changes()
     
     return schedule
+
+def create_block(start_time: datetime, end_time: datetime) -> ScheduleBlock:
+    if current_user.account_type != "contractor":
+        raise Exception("You are not a contractor!")
+    schedule = Schedule.query.filter_by(contractor_id=current_user.id).first()
+    if not schedule:
+        raise Exception("There is no schedule for this contractor!")
+    new_block = ScheduleBlock()
+    new_block.check_start_end_time(start_time, end_time)
+    new_block.start_time = start_time
+    new_block.end_time = end_time
+    new_block.schedule_id = schedule.id
+    if schedule.is_blocked(start_time, end_time):
+        raise ValueError("This break overlaps an existing break.")
+    db.session.add(new_block)
+    commit_changes()
+
+    return new_block
+
+def create_recurring_block(start_time: datetime, end_time: datetime, type_of_break: Recurrence) -> RecurringScheduleBlock:
+    if current_user.account_type != "contractor":
+        raise Exception("You are not a contractor")
+    schedule = Schedule.query.filter_by(contractor_id=current_user.id).first()
+    if not schedule:
+        raise Exception("There is no schedule for this contractor!")
+    if end_time <= start_time:
+        raise ValueError("Choose an end time after the start time.")
+    new_recurring_block = RecurringScheduleBlock(schedule_id=schedule.id, start_time=start_time,
+                                                 end_time=end_time, type_of_break=type_of_break)
+    for existing in schedule.recurring_blocks:
+        window_start = max(new_recurring_block.start_time, existing.start_time)
+        window_end = window_start + timedelta(weeks=1)
+
+        for start, end in new_recurring_block.occurrences_between(
+            window_start, window_end
+        ):
+            if existing.occurrences_between(start, end):
+                raise ValueError("This break overlaps an existing recurring break.")
+
+    db.session.add(new_recurring_block)
+    commit_changes()
+    return new_recurring_block

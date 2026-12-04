@@ -31,6 +31,8 @@ def create_appointment(start_time: datetime, end_time: datetime, schedule: Sched
     appointment = current_user.request_appointment(start_time, end_time, schedule)
     if schedule.check_conflict(appointment):
         raise Exception("This appointment conflicts with another appointment!")
+    if schedule.is_blocked(start_time, end_time):
+        raise Exception("You cannot schedule during the Contractor's break!")
     db.session.add(appointment)
     commit_changes()
     sent, email_message = send_new_request_email(appointment)
@@ -113,6 +115,8 @@ def reschedule_appointment(appointment: Appointment, new_start: datetime, new_en
             raise ValueError("Only pending or confirmed appointments can be rescheduled.")
 
         appointment.check_start_end_time(new_start, new_end)
+        if (schedule.is_blocked(new_start, new_end)):
+            raise Exception("The reschedule you are trying to do goes into a break!")
         # Check the proposed slot before changing the saved appointment.
         proposed = Appointment()
         proposed.start_time = new_start

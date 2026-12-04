@@ -114,6 +114,8 @@ svg { display: block; }
 .field input[aria-invalid="true"] { border-color: var(--error); }
 .field-hint { margin-top: 6px; color: var(--muted); font-size: .77rem; line-height: 1.5; }
 .field-error { margin-top: 6px; font-size: .8rem; color: var(--error); }
+.checkbox-option { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 44px; font-size: .87rem; font-weight: 650; cursor: pointer; }
+.checkbox-option input { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
 .password-field { position: relative; }
 .password-field input { padding-right: 76px; }
 .password-toggle { position: absolute; top: 2px; bottom: 2px; right: 3px; min-width: 65px; background: transparent; color: var(--accent); border: none; border-radius: 5px; font-size: .8rem; font-weight: 650; }
@@ -152,9 +154,14 @@ svg { display: block; }
 .calendar-day.is-today { border-color: #b9ab97; font-weight: 750; }
 .calendar-day[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); font-weight: 700; }
 .calendar-day.has-events::after { content: ""; width: 4px; height: 4px; position: absolute; left: calc(50% - 2px); bottom: 6px; border-radius: 50%; background: var(--accent); }
-.calendar-day[aria-pressed="true"]::after { background: white; }
+.calendar-day.has-breaks::before { content: ""; width: 8px; height: 2px; position: absolute; left: calc(50% - 4px); bottom: 7px; border-radius: 1px; background: var(--accent); }
+.calendar-day.has-events.has-breaks::after { left: calc(50% - 8px); }
+.calendar-day.has-events.has-breaks::before { left: 50%; }
+.calendar-day[aria-pressed="true"]::before, .calendar-day[aria-pressed="true"]::after { background: white; }
 .calendar-legend { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: .75rem; margin-top: 16px; }
 .legend-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.break-legend { margin-top: 4px; }
+.legend-dash { width: 8px; height: 2px; border-radius: 1px; background: var(--accent); flex-shrink: 0; }
 .date-picker-label { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
 .date-picker-label input { min-height: 44px; min-width: 145px; padding: 7px 10px; border: 1px solid #b8ac9b; border-radius: 6px; background: var(--surface); color: var(--ink); }
 .agenda-panel { padding: 26px 28px; border-left: 1px solid var(--line); background: #f6f1e7; }
@@ -171,6 +178,8 @@ svg { display: block; }
 .status-pending { color: var(--ochre-ink); background: var(--ochre); }
 .status-closed { color: #6c6258; background: #eae5dd; }
 .status::before { content: ""; width: 4px; height: 4px; background: currentColor; border-radius: 50%; }
+.status-unavailable { color: #6d4d3f; background: var(--accent-soft); }
+.status-unavailable::before { width: 8px; height: 2px; border-radius: 1px; }
 .empty-state { margin-top: 24px; padding: 25px 0; border-top: 1px solid #dcd3c4; }
 .empty-state h3 { margin-top: 12px; font-family: var(--font-heading); font-size: 1.25rem; font-weight: 400; }
 .empty-state p { margin-top: 8px; color: var(--muted); font-size: .85rem; max-width: 370px; }
@@ -200,6 +209,12 @@ svg { display: block; }
 .schedule-unavailable p { color: var(--muted); margin: 16px 0 22px; }
 .schedule-setup { max-width: 700px; }
 .request-panel { margin-bottom: 28px; }
+.break-panel { margin-top: 28px; }
+.break-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-top: 16px; }
+.break-list { margin-top: 20px; }
+.break-list li { display: grid; gap: 3px; border-top: 1px solid var(--line); padding: 12px 0; font-size: .87rem; }
+.break-list li:last-child { padding-bottom: 0; }
+.break-list span { color: var(--muted); }
 .time-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .time-fields .field { min-width: 0; }
 .time-fields input { min-width: 0; max-width: 100%; }

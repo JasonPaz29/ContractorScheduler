@@ -11,4 +11,6 @@ docker-build:
 
 .PHONY: run-app
 run-app:
-	docker run -d -p 5001:5001 --name my-app my-app:latest
+	docker run -d -p 5001:5001 --name my-app \
+	-v itscheduler-data:/app/instance \
+	my-app:latest 

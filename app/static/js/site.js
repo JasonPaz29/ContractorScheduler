@@ -46,7 +46,7 @@
         firstInvalid.focus();
         return;
       }
-      if (form.matches("[data-appointment-form]")) {
+      if (form.matches("[data-appointment-form], [data-time-range-form]")) {
         const start = form.elements.namedItem("start_time");
         const end = form.elements.namedItem("end_time");
         const error = form.querySelector("[data-time-error]");
@@ -98,7 +98,8 @@
       name: item.dataset.name ?? "",
       status: item.dataset.status ?? "ACCEPETED",
       manageHref: item.dataset.manageHref ?? "",
-    })).filter((event) => !Number.isNaN(event.start.getTime()) && !Number.isNaN(event.end.getTime()));
+      repeatDays: { DAILY: 1, WEEKLY: 7 }[item.dataset.repeat] ?? 0,
+    })).filter((event) => event.start < event.end);
     const grid = calendar.querySelector("[data-calendar-grid]");
     const heading = calendar.querySelector("[data-month-label]");
     const dayLabel = calendar.querySelector("[data-selected-day]");
@@ -111,27 +112,69 @@
     let selected = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
     let month = new Date(selected.getFullYear(), selected.getMonth(), 1, 12);
 
-    // Include appointments spanning midnight on each day they overlap.
+    const dayStart = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const dayNumber = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+    const addDays = (date, days) => {
+      const shifted = new Date(date);
+      shifted.setDate(shifted.getDate() + days);
+      return shifted;
+    };
+
+    // Include every interval that overlaps the selected calendar day.
     const onDay = (date) => {
-      const begin = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      const end = new Date(begin);
-      end.setDate(end.getDate() + 1);
-      return events.filter((event) => event.start < end && event.end > begin).sort((a, b) => a.start - b.start);
+      const begin = dayStart(date);
+      const end = addDays(begin, 1);
+      const dayEvents = [];
+      for (const event of events) {
+        if (!event.repeatDays) {
+          if (event.start < end && event.end > begin) dayEvents.push(event);
+          continue;
+        }
+
+        // Skip earlier repeats, keeping one that might end on the selected day.
+        const daysSinceFirstEnd = dayNumber(begin) - dayNumber(event.end);
+        const firstRepeat = Math.max(0, Math.floor(daysSinceFirstEnd / event.repeatDays));
+        for (let offset = firstRepeat * event.repeatDays; ; offset += event.repeatDays) {
+          const start = addDays(event.start, offset);
+          if (!(start < end)) break;
+          const finish = addDays(event.end, offset);
+          if (finish > begin) dayEvents.push({ ...event, start, end: finish });
+        }
+      }
+      return dayEvents.sort((a, b) => a.start - b.start);
+    };
+
+    const describeDay = (dayEvents) => {
+      if (mode === "contractor") {
+        const count = dayEvents.length;
+        return `${count} ${count === 1 ? "appointment" : "appointments"}`;
+      }
+      const breaks = dayEvents.filter((event) => event.status === "BREAK").length;
+      const bookings = dayEvents.length - breaks;
+      return [
+        bookings && `${bookings} ${bookings === 1 ? "booked time" : "booked times"}`,
+        breaks && `${breaks} ${breaks === 1 ? "unavailable period" : "unavailable periods"}`,
+      ].filter(Boolean).join(", ") || "No bookings or breaks listed";
     };
 
     const showAgenda = () => {
       const selectedEvents = onDay(selected);
+      const begin = dayStart(selected);
+      const end = addDays(begin, 1);
       dayLabel.textContent = selected.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-      daySubtitle.textContent = mode === "customer" ? "Confirmed booking times" : "Appointments for this day";
+      daySubtitle.textContent = mode === "customer" ? "Booked and unavailable times" : "Appointments for this day";
       picker.value = localKey(selected);
       agenda.replaceChildren();
       for (const event of selectedEvents) {
+        const isBreak = event.status === "BREAK";
         const row = document.createElement("li");
         row.className = "agenda-item";
         const detail = document.createElement("div");
         const time = document.createElement("p");
         time.className = "agenda-time";
-        time.textContent = `${timeLabel(event.start)} – ${timeLabel(event.end)}`;
+        time.textContent = isBreak && event.start <= begin && event.end >= end
+          ? "All day"
+          : `${timeLabel(event.start)} – ${timeLabel(event.end)}`;
         detail.append(time);
         if (mode === "contractor" && event.name) {
           const name = document.createElement("p");
@@ -153,15 +196,13 @@
           detail.append(dates);
         }
         const status = document.createElement("span");
-        status.className = `status ${statusClass(event.status)}`;
-        status.textContent = mode === "customer" ? "Booked" : statusLabel(event.status);
+        status.className = `status ${isBreak ? "status-unavailable" : statusClass(event.status)}`;
+        status.textContent = isBreak ? "Unavailable" : mode === "customer" ? "Booked" : statusLabel(event.status);
         row.append(detail, status);
         agenda.append(row);
       }
       empty.hidden = selectedEvents.length > 0;
-      const count = selectedEvents.length;
-      const noun = mode === "customer" ? (count === 1 ? "confirmed booking" : "confirmed bookings") : (count === 1 ? "appointment" : "appointments");
-      announcement.textContent = `${dayLabel.textContent}. ${count} ${noun}.`;
+      announcement.textContent = `${dayLabel.textContent}. ${describeDay(selectedEvents)}.`;
     };
 
     const render = () => {
@@ -172,7 +213,7 @@
       const cellCount = Math.ceil((offset + days) / 7) * 7;
       for (let index = 0; index < cellCount; index += 1) {
         const date = new Date(month.getFullYear(), month.getMonth(), index - offset + 1, 12);
-        const count = onDay(date).length;
+        const dayEvents = onDay(date);
         const button = document.createElement("button");
         button.type = "button";
         button.className = "calendar-day";
@@ -181,11 +222,11 @@
         const isToday = localKey(date) === localKey(today);
         button.classList.toggle("is-outside", date.getMonth() !== month.getMonth());
         button.classList.toggle("is-today", isToday);
-        button.classList.toggle("has-events", count > 0);
+        button.classList.toggle("has-events", dayEvents.some((event) => event.status !== "BREAK"));
+        button.classList.toggle("has-breaks", dayEvents.some((event) => event.status === "BREAK"));
         button.setAttribute("aria-pressed", String(localKey(date) === localKey(selected)));
         button.tabIndex = localKey(date) === localKey(selected) ? 0 : -1;
-        const noun = mode === "customer" ? (count === 1 ? "booked time" : "booked times") : (count === 1 ? "appointment" : "appointments");
-        button.setAttribute("aria-label", `${date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${isToday ? ", today" : ""}${count ? `, ${count} ${noun}` : ""}`);
+        button.setAttribute("aria-label", `${date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${isToday ? ", today" : ""}${dayEvents.length ? `, ${describeDay(dayEvents)}` : ""}`);
         button.addEventListener("click", () => {
           selected = date;
           if (date.getMonth() !== month.getMonth()) month = new Date(date.getFullYear(), date.getMonth(), 1, 12);
